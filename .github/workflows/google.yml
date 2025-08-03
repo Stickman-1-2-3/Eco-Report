@@ -1,0 +1,1590 @@
+"use client"
+
+import type React from "react"
+
+import { useState, useEffect } from "react"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Badge } from "@/components/ui/badge"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog"
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import {
+  MapPin,
+  Recycle,
+  Leaf,
+  AlertTriangle,
+  Calendar,
+  User,
+  Settings,
+  Phone,
+  Mail,
+  Building2,
+  Send,
+  CheckCircle,
+  Lightbulb,
+  TreePine,
+  Cloud,
+  Plus,
+  Clock,
+  Monitor,
+  Smartphone,
+  Tablet,
+  Sun,
+  Moon,
+} from "lucide-react"
+
+interface WasteReport {
+  id: string
+  type: string
+  location: string
+  description: string
+  severity: string
+  reporterName: string
+  reporterEmail: string
+  timestamp: string
+  status: "pending" | "in-progress" | "resolved"
+}
+
+interface WasteFacility {
+  id: string
+  name: string
+  type: string
+  phone: string
+  email: string
+  address: string
+  services: string[]
+  responseTime: string
+}
+
+interface ContactLog {
+  id: string
+  reportId: string
+  facilityId: string
+  contactMethod: string
+  message: string
+  timestamp: string
+  status: "sent" | "responded" | "pending"
+}
+
+interface EnvironmentalFact {
+  id: string
+  fact: string
+  category: "climate" | "environment" | "waste" | "energy"
+  contributor: string
+  timestamp: string
+  verified: boolean
+  source?: string
+  isFromKnownSource: boolean
+}
+
+interface Contributor {
+  name: string
+  factsContributed: number
+  lastContribution: string
+}
+
+interface GlobalStats {
+  co2EmittedLbs: number
+  treesCutPerMinute: number
+  lastUpdated: string
+}
+
+type LayoutMode = "auto" | "desktop" | "mobile"
+type ThemeMode = "light" | "dark"
+
+export default function WasteReportingApp() {
+  const [reports, setReports] = useState<WasteReport[]>([
+    {
+      id: "1",
+      type: "Illegal Dumping",
+      location: "Central Park, NYC",
+      description: "Metallic, Construction Debris, Plastic",
+      severity: "high",
+      reporterName: "John Doe",
+      reporterEmail: "john@example.com",
+      timestamp: "2024-01-15T10:30:00Z",
+      status: "pending",
+    },
+    {
+      id: "2",
+      type: "Overflowing Bin",
+      location: "Main Street, Downtown",
+      description: "Food Waste, Paper/Cardboard, Plastic",
+      severity: "medium",
+      reporterName: "Jane Smith",
+      reporterEmail: "jane@example.com",
+      timestamp: "2024-01-14T14:20:00Z",
+      status: "in-progress",
+    },
+  ])
+
+  const [facilities] = useState<WasteFacility[]>([
+    {
+      id: "1",
+      name: "Metro Waste Management",
+      type: "Municipal",
+      phone: "(555) 123-4567",
+      email: "dispatch@metrowaste.com",
+      address: "123 Industrial Ave, Downtown",
+      services: ["General Waste", "Recycling", "Bulk Pickup"],
+      responseTime: "2-4 hours",
+    },
+    {
+      id: "2",
+      name: "GreenClean Environmental",
+      type: "Private",
+      phone: "(555) 987-6543",
+      email: "emergency@greenclean.com",
+      address: "456 Eco Drive, Green District",
+      services: ["Hazardous Waste", "Chemical Cleanup", "Emergency Response"],
+      responseTime: "1-2 hours",
+    },
+    {
+      id: "3",
+      name: "City Recycling Center",
+      type: "Municipal",
+      phone: "(555) 456-7890",
+      email: "info@cityrecycling.gov",
+      address: "789 Recycle Blvd, City Center",
+      services: ["Electronic Waste", "Metal Recycling", "Glass Processing"],
+      responseTime: "4-8 hours",
+    },
+    {
+      id: "4",
+      name: "Rapid Response Cleanup",
+      type: "Private",
+      phone: "(555) 111-2222",
+      email: "urgent@rapidcleanup.com",
+      address: "321 Quick St, Industrial Zone",
+      services: ["Illegal Dumping", "Construction Debris", "Emergency Cleanup"],
+      responseTime: "30 minutes - 1 hour",
+    },
+  ])
+
+  const [contactLogs, setContactLogs] = useState<ContactLog[]>([])
+  const [selectedReport, setSelectedReport] = useState<WasteReport | null>(null)
+  const [contactForm, setContactForm] = useState({
+    facilityId: "",
+    contactMethod: "",
+    message: "",
+  })
+
+  const [formData, setFormData] = useState({
+    type: "",
+    location: "",
+    description: "",
+    severity: "",
+    reporterName: "",
+    reporterEmail: "",
+  })
+
+  // Layout and theme mode state
+  const [layoutMode, setLayoutMode] = useState<LayoutMode>("auto")
+  const [themeMode, setThemeMode] = useState<ThemeMode>("light")
+  const [actualScreenSize, setActualScreenSize] = useState<"mobile" | "desktop">("desktop")
+
+  // Environmental Facts State
+  const [environmentalFacts, setEnvironmentalFacts] = useState<EnvironmentalFact[]>([
+    {
+      id: "1",
+      fact: "The average American generates about 4.9 pounds of waste per day",
+      category: "waste",
+      contributor: "EPA",
+      timestamp: "2024-01-15T10:00:00Z",
+      verified: true,
+      source: "Environmental Protection Agency",
+      isFromKnownSource: true,
+    },
+    {
+      id: "2",
+      fact: "Recycling one aluminum can saves enough energy to power a TV for 3 hours",
+      category: "energy",
+      contributor: "Aluminum Association",
+      timestamp: "2024-01-15T11:00:00Z",
+      verified: true,
+      source: "The Aluminum Association",
+      isFromKnownSource: true,
+    },
+    {
+      id: "3",
+      fact: "Ocean temperatures have risen by 0.6°C since 1969",
+      category: "climate",
+      contributor: "NOAA",
+      timestamp: "2024-01-15T12:00:00Z",
+      verified: true,
+      source: "National Oceanic and Atmospheric Administration",
+      isFromKnownSource: true,
+    },
+    {
+      id: "4",
+      fact: "A single tree can absorb 48 pounds of CO2 per year",
+      category: "environment",
+      contributor: "TreeLover",
+      timestamp: "2024-01-15T13:00:00Z",
+      verified: false,
+      isFromKnownSource: false,
+    },
+    {
+      id: "5",
+      fact: "Plastic bags can take up to 1,000 years to decompose in landfills",
+      category: "waste",
+      contributor: "WWF",
+      timestamp: "2024-01-15T14:00:00Z",
+      verified: true,
+      source: "World Wildlife Fund",
+      isFromKnownSource: true,
+    },
+    {
+      id: "6",
+      fact: "LED bulbs use 75% less energy than incandescent bulbs",
+      category: "energy",
+      contributor: "Department of Energy",
+      timestamp: "2024-01-15T15:00:00Z",
+      verified: true,
+      source: "U.S. Department of Energy",
+      isFromKnownSource: true,
+    },
+  ])
+
+  const [globalStats, setGlobalStats] = useState<GlobalStats>({
+    co2EmittedLbs: 0,
+    treesCutPerMinute: 0,
+    lastUpdated: new Date().toISOString(),
+  })
+
+  const [contributors, setContributors] = useState<Contributor[]>([
+    { name: "EcoAdmin", factsContributed: 15, lastContribution: "2024-01-15T10:00:00Z" },
+    { name: "GreenGuru", factsContributed: 12, lastContribution: "2024-01-15T11:00:00Z" },
+    { name: "ClimateWatcher", factsContributed: 8, lastContribution: "2024-01-15T12:00:00Z" },
+    { name: "TreeLover", factsContributed: 6, lastContribution: "2024-01-15T13:00:00Z" },
+  ])
+
+  const [newFactForm, setNewFactForm] = useState({
+    fact: "",
+    category: "environment" as "climate" | "environment" | "waste" | "energy",
+    contributor: "",
+    source: "",
+    isFromKnownSource: false,
+  })
+
+  const [currentFactIndex, setCurrentFactIndex] = useState(0)
+  const [factResetTime, setFactResetTime] = useState<Date>(new Date(Date.now() + 2 * 60 * 60 * 1000))
+  const [factFilter, setFactFilter] = useState<"all" | "known" | "community">("all")
+
+  // Detect actual screen size
+  useEffect(() => {
+    const checkScreenSize = () => {
+      setActualScreenSize(window.innerWidth < 768 ? "mobile" : "desktop")
+    }
+
+    checkScreenSize()
+    window.addEventListener("resize", checkScreenSize)
+    return () => window.removeEventListener("resize", checkScreenSize)
+  }, [])
+
+  // Determine effective layout
+  const getEffectiveLayout = (): "mobile" | "desktop" => {
+    if (layoutMode === "auto") return actualScreenSize
+    return layoutMode === "mobile" ? "mobile" : "desktop"
+  }
+
+  const effectiveLayout = getEffectiveLayout()
+
+  // Theme classes
+  const getThemeClasses = () => {
+    if (themeMode === "dark") {
+      return {
+        background: "bg-gradient-to-br from-green-950 to-emerald-950",
+        cardBg: "bg-green-900 border-green-700",
+        headerBg: "bg-green-900 border-green-700",
+        textPrimary: "text-green-100",
+        textSecondary: "text-green-200",
+        textMuted: "text-green-300",
+        accent: "bg-green-800",
+        accentHover: "hover:bg-green-700",
+        inputBg: "bg-green-800 border-green-600 text-green-100 placeholder:text-green-400",
+        inputFocus: "focus:border-green-400",
+        tabActive: "data-[state=active]:bg-green-800 data-[state=active]:text-green-100",
+        sheetBg: "bg-green-900",
+        dialogBg: "bg-green-900",
+      }
+    }
+    return {
+      background: "bg-gradient-to-br from-green-50 to-emerald-50",
+      cardBg: "bg-white border-green-200",
+      headerBg: "bg-white border-green-200",
+      textPrimary: "text-gray-900",
+      textSecondary: "text-gray-600",
+      textMuted: "text-gray-500",
+      accent: "bg-green-50",
+      accentHover: "hover:bg-green-100",
+      inputBg: "border-green-200",
+      inputFocus: "focus:border-green-400",
+      tabActive: "data-[state=active]:bg-green-100 data-[state=active]:text-green-700",
+      sheetBg: "bg-white",
+      dialogBg: "bg-white",
+    }
+  }
+
+  const theme = getThemeClasses()
+
+  // Update global stats every second
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setGlobalStats((prev) => ({
+        ...prev,
+        co2EmittedLbs: prev.co2EmittedLbs + Math.floor(Math.random() * 1000) + 500,
+        treesCutPerMinute: Math.floor(Math.random() * 3) + 1,
+        lastUpdated: new Date().toISOString(),
+      }))
+    }, 1000)
+
+    return () => clearInterval(interval)
+  }, [])
+
+  // Reset facts every 2 hours
+  useEffect(() => {
+    const checkReset = setInterval(() => {
+      if (new Date() >= factResetTime) {
+        setCurrentFactIndex(0)
+        setFactResetTime(new Date(Date.now() + 2 * 60 * 60 * 1000))
+      }
+    }, 60000)
+
+    return () => clearInterval(checkReset)
+  }, [factResetTime])
+
+  // Cycle through facts every 10 seconds
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentFactIndex((prev) => (prev + 1) % environmentalFacts.length)
+    }, 10000)
+
+    return () => clearInterval(interval)
+  }, [environmentalFacts.length])
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+
+    if (!formData.description) {
+      alert("Please select at least one waste type")
+      return
+    }
+
+    const newReport: WasteReport = {
+      id: Date.now().toString(),
+      ...formData,
+      timestamp: new Date().toISOString(),
+      status: "pending",
+    }
+    setReports([newReport, ...reports])
+    setFormData({
+      type: "",
+      location: "",
+      description: "",
+      severity: "",
+      reporterName: "",
+      reporterEmail: "",
+    })
+  }
+
+  const handleFactSubmit = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!newFactForm.fact || !newFactForm.contributor) return
+
+    const newFact: EnvironmentalFact = {
+      id: Date.now().toString(),
+      fact: newFactForm.fact,
+      category: newFactForm.category,
+      contributor: newFactForm.contributor,
+      timestamp: new Date().toISOString(),
+      verified: false,
+      source: newFactForm.source || undefined,
+      isFromKnownSource: newFactForm.isFromKnownSource,
+    }
+
+    setEnvironmentalFacts([...environmentalFacts, newFact])
+
+    if (!newFactForm.isFromKnownSource) {
+      const existingContributor = contributors.find((c) => c.name === newFactForm.contributor)
+      if (existingContributor) {
+        setContributors(
+          contributors.map((c) =>
+            c.name === newFactForm.contributor
+              ? { ...c, factsContributed: c.factsContributed + 1, lastContribution: new Date().toISOString() }
+              : c,
+          ),
+        )
+      } else {
+        setContributors([
+          ...contributors,
+          { name: newFactForm.contributor, factsContributed: 1, lastContribution: new Date().toISOString() },
+        ])
+      }
+    }
+
+    setNewFactForm({ fact: "", category: "environment", contributor: "", source: "", isFromKnownSource: false })
+  }
+
+  const updateReportStatus = (id: string, status: "pending" | "in-progress" | "resolved") => {
+    setReports(reports.map((report) => (report.id === id ? { ...report, status } : report)))
+  }
+
+  const handleContactFacility = (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!selectedReport || !contactForm.facilityId || !contactForm.message) return
+
+    const newContact: ContactLog = {
+      id: Date.now().toString(),
+      reportId: selectedReport.id,
+      facilityId: contactForm.facilityId,
+      contactMethod: contactForm.contactMethod,
+      message: contactForm.message,
+      timestamp: new Date().toISOString(),
+      status: "sent",
+    }
+
+    setContactLogs([newContact, ...contactLogs])
+    setContactForm({ facilityId: "", contactMethod: "", message: "" })
+
+    setTimeout(() => {
+      setContactLogs((prev) => prev.map((log) => (log.id === newContact.id ? { ...log, status: "responded" } : log)))
+    }, 2000)
+  }
+
+  const getRecommendedFacilities = (report: WasteReport) => {
+    const wasteTypes = report.description.toLowerCase()
+    return facilities
+      .filter((facility) => {
+        if (report.type === "Hazardous Waste" && facility.services.some((s) => s.includes("Hazardous"))) return true
+        if (report.type === "Illegal Dumping" && facility.services.some((s) => s.includes("Illegal Dumping")))
+          return true
+        if (wasteTypes.includes("electronic") && facility.services.some((s) => s.includes("Electronic"))) return true
+        if (wasteTypes.includes("metallic") && facility.services.some((s) => s.includes("Metal"))) return true
+        if (wasteTypes.includes("chemical") && facility.services.some((s) => s.includes("Chemical"))) return true
+        if (wasteTypes.includes("construction") && facility.services.some((s) => s.includes("Construction")))
+          return true
+        return facility.services.some((s) => s.includes("General"))
+      })
+      .sort((a, b) => {
+        if (report.severity === "high" && a.type === "Private" && b.type === "Municipal") return -1
+        if (report.severity === "high" && b.type === "Private" && a.type === "Municipal") return 1
+        return 0
+      })
+  }
+
+  const getSeverityColor = (severity: string) => {
+    if (themeMode === "dark") {
+      switch (severity) {
+        case "high":
+          return "bg-red-900 text-red-200 border-red-700"
+        case "medium":
+          return "bg-yellow-900 text-yellow-200 border-yellow-700"
+        case "low":
+          return "bg-green-800 text-green-200 border-green-600"
+        default:
+          return "bg-gray-800 text-gray-200 border-gray-600"
+      }
+    }
+    switch (severity) {
+      case "high":
+        return "bg-red-100 text-red-800 border-red-200"
+      case "medium":
+        return "bg-yellow-100 text-yellow-800 border-yellow-200"
+      case "low":
+        return "bg-green-100 text-green-800 border-green-200"
+      default:
+        return "bg-gray-100 text-gray-800 border-gray-200"
+    }
+  }
+
+  const getStatusColor = (status: string) => {
+    if (themeMode === "dark") {
+      switch (status) {
+        case "pending":
+          return "bg-orange-900 text-orange-200 border-orange-700"
+        case "in-progress":
+          return "bg-blue-900 text-blue-200 border-blue-700"
+        case "resolved":
+          return "bg-green-800 text-green-200 border-green-600"
+        default:
+          return "bg-gray-800 text-gray-200 border-gray-600"
+      }
+    }
+    switch (status) {
+      case "pending":
+        return "bg-orange-100 text-orange-800 border-orange-200"
+      case "in-progress":
+        return "bg-blue-100 text-blue-800 border-blue-200"
+      case "resolved":
+        return "bg-green-100 text-green-800 border-green-200"
+      default:
+        return "bg-gray-100 text-gray-800 border-gray-200"
+    }
+  }
+
+  const getContactStatusColor = (status: string) => {
+    if (themeMode === "dark") {
+      switch (status) {
+        case "sent":
+          return "bg-blue-900 text-blue-200"
+        case "responded":
+          return "bg-green-800 text-green-200"
+        case "pending":
+          return "bg-orange-900 text-orange-200"
+        default:
+          return "bg-gray-800 text-gray-200"
+      }
+    }
+    switch (status) {
+      case "sent":
+        return "bg-blue-100 text-blue-800"
+      case "responded":
+        return "bg-green-100 text-green-800"
+      case "pending":
+        return "bg-orange-100 text-orange-800"
+      default:
+        return "bg-gray-100 text-gray-800"
+    }
+  }
+
+  const getCategoryColor = (category: string) => {
+    if (themeMode === "dark") {
+      switch (category) {
+        case "climate":
+          return "bg-red-900 text-red-200"
+        case "environment":
+          return "bg-green-800 text-green-200"
+        case "waste":
+          return "bg-orange-900 text-orange-200"
+        case "energy":
+          return "bg-blue-900 text-blue-200"
+        default:
+          return "bg-gray-800 text-gray-200"
+      }
+    }
+    switch (category) {
+      case "climate":
+        return "bg-red-100 text-red-800"
+      case "environment":
+        return "bg-green-100 text-green-800"
+      case "waste":
+        return "bg-orange-100 text-orange-800"
+      case "energy":
+        return "bg-blue-100 text-blue-800"
+      default:
+        return "bg-gray-100 text-gray-800"
+    }
+  }
+
+  const formatNumber = (num: number) => {
+    return new Intl.NumberFormat().format(num)
+  }
+
+  const getTimeUntilReset = () => {
+    const now = new Date()
+    const diff = factResetTime.getTime() - now.getTime()
+    const hours = Math.floor(diff / (1000 * 60 * 60))
+    const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60))
+    return `${hours}h ${minutes}m`
+  }
+
+  const getFilteredFacts = () => {
+    switch (factFilter) {
+      case "known":
+        return environmentalFacts.filter((fact) => fact.isFromKnownSource)
+      case "community":
+        return environmentalFacts.filter((fact) => !fact.isFromKnownSource)
+      default:
+        return environmentalFacts
+    }
+  }
+
+  const getLayoutIcon = (mode: LayoutMode) => {
+    switch (mode) {
+      case "desktop":
+        return <Monitor className="h-4 w-4" />
+      case "mobile":
+        return <Smartphone className="h-4 w-4" />
+      default:
+        return <Tablet className="h-4 w-4" />
+    }
+  }
+
+  const getLayoutLabel = (mode: LayoutMode) => {
+    switch (mode) {
+      case "desktop":
+        return "Desktop Layout"
+      case "mobile":
+        return "Mobile Layout"
+      default:
+        return "Auto Layout"
+    }
+  }
+
+  return (
+    <div className={`min-h-screen ${theme.background}`}>
+      <header className={`${theme.headerBg} border-b shadow-sm`}>
+        <div className={`mx-auto px-4 sm:px-6 lg:px-8 ${effectiveLayout === "mobile" ? "max-w-full" : "max-w-7xl"}`}>
+          <div
+            className={`flex justify-between items-center py-4 ${effectiveLayout === "mobile" ? "flex-col space-y-3" : ""}`}
+          >
+            <div className="flex items-center space-x-3">
+              <div className={`${theme.accent} p-2 rounded-full`}>
+                <Recycle className="h-6 w-6 text-green-600" />
+              </div>
+              <div>
+                <h1
+                  className={`font-bold ${theme.textPrimary} ${effectiveLayout === "mobile" ? "text-xl" : "text-2xl"}`}
+                >
+                  EcoReport
+                </h1>
+                <p className="text-sm text-green-600">Protecting our environment together</p>
+                <p className={`text-xs ${theme.textMuted} font-mono`}>www.ecoreport.co</p>
+              </div>
+            </div>
+            <div className="flex items-center space-x-4">
+              <div className="flex items-center space-x-2">
+                <Leaf className="h-5 w-5 text-green-500" />
+                <span className={`${theme.textSecondary} ${effectiveLayout === "mobile" ? "text-xs" : "text-sm"}`}>
+                  Clean. Simple. Effective.
+                </span>
+              </div>
+              {/* Theme Toggle */}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setThemeMode(themeMode === "light" ? "dark" : "light")}
+                className={`border-green-200 text-green-700 ${theme.accentHover} bg-transparent`}
+              >
+                {themeMode === "light" ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
+                {effectiveLayout === "desktop" && (
+                  <span className="ml-2">{themeMode === "light" ? "Dark Mode" : "Light Mode"}</span>
+                )}
+              </Button>
+              {/* Layout Switcher */}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className={`border-green-200 text-green-700 ${theme.accentHover} bg-transparent`}
+                  >
+                    {getLayoutIcon(layoutMode)}
+                    {effectiveLayout === "desktop" && <span className="ml-2">{getLayoutLabel(layoutMode)}</span>}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className={`w-48 ${theme.dialogBg}`}>
+                  <DropdownMenuItem onClick={() => setLayoutMode("auto")} className="flex items-center space-x-2">
+                    <Tablet className="h-4 w-4" />
+                    <span>Auto Layout</span>
+                    {layoutMode === "auto" && <CheckCircle className="h-4 w-4 ml-auto text-green-600" />}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setLayoutMode("desktop")} className="flex items-center space-x-2">
+                    <Monitor className="h-4 w-4" />
+                    <span>Desktop Layout</span>
+                    {layoutMode === "desktop" && <CheckCircle className="h-4 w-4 ml-auto text-green-600" />}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={() => setLayoutMode("mobile")} className="flex items-center space-x-2">
+                    <Smartphone className="h-4 w-4" />
+                    <span>Mobile Layout</span>
+                    {layoutMode === "mobile" && <CheckCircle className="h-4 w-4 ml-auto text-green-600" />}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main
+        className={`mx-auto px-4 sm:px-6 lg:px-8 py-8 ${effectiveLayout === "mobile" ? "max-w-full" : "max-w-7xl"}`}
+      >
+        <Tabs defaultValue="report" className="space-y-6">
+          <TabsList
+            className={`grid w-full grid-cols-3 ${theme.cardBg} ${effectiveLayout === "mobile" ? "text-xs" : ""}`}
+          >
+            <TabsTrigger value="report" className={theme.tabActive}>
+              <AlertTriangle className={`mr-2 ${effectiveLayout === "mobile" ? "h-3 w-3" : "h-4 w-4"}`} />
+              {effectiveLayout === "mobile" ? "Report" : "Report Waste"}
+            </TabsTrigger>
+            <TabsTrigger value="dashboard" className={theme.tabActive}>
+              <Settings className={`mr-2 ${effectiveLayout === "mobile" ? "h-3 w-3" : "h-4 w-4"}`} />
+              {effectiveLayout === "mobile" ? "Panel" : "Developer Panel"}
+            </TabsTrigger>
+            <TabsTrigger value="facilities" className={theme.tabActive}>
+              <Building2 className={`mr-2 ${effectiveLayout === "mobile" ? "h-3 w-3" : "h-4 w-4"}`} />
+              {effectiveLayout === "mobile" ? "Facilities" : "Facility Contact"}
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="report" className="space-y-6">
+            <div className="text-center space-y-4">
+              <h2
+                className={`font-bold ${theme.textPrimary} ${effectiveLayout === "mobile" ? "text-2xl" : "text-3xl"}`}
+              >
+                Report Environmental Issues
+              </h2>
+              <p
+                className={`${theme.textSecondary} mx-auto ${effectiveLayout === "mobile" ? "text-base max-w-full" : "text-lg max-w-2xl"}`}
+              >
+                Help keep our community clean by reporting waste management issues. Every report makes a difference in
+                protecting our environment.
+              </p>
+            </div>
+
+            <Card
+              className={`${theme.cardBg} shadow-lg ${effectiveLayout === "mobile" ? "max-w-full" : "max-w-2xl mx-auto"}`}
+            >
+              <CardHeader className={`${theme.accent} border-b border-green-200`}>
+                <CardTitle className="flex items-center space-x-2 text-green-800">
+                  <MapPin className="h-5 w-5" />
+                  <span>Submit a Waste Report</span>
+                </CardTitle>
+                <CardDescription className="text-green-600">
+                  Provide details about the waste issue you've encountered
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-6 space-y-6">
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  <div
+                    className={`grid gap-4 ${effectiveLayout === "mobile" ? "grid-cols-1" : "grid-cols-1 md:grid-cols-2"}`}
+                  >
+                    <div className="space-y-2">
+                      <Label htmlFor="type" className={theme.textPrimary}>
+                        Issue Type
+                      </Label>
+                      <Select
+                        value={formData.type}
+                        onValueChange={(value) => setFormData({ ...formData, type: value })}
+                      >
+                        <SelectTrigger className={`${theme.inputBg} ${theme.inputFocus}`}>
+                          <SelectValue placeholder="Select issue type" />
+                        </SelectTrigger>
+                        <SelectContent className={theme.dialogBg}>
+                          <SelectItem value="Illegal Dumping">Illegal Dumping</SelectItem>
+                          <SelectItem value="Overflowing Bin">Overflowing Bin</SelectItem>
+                          <SelectItem value="Hazardous Waste">Hazardous Waste</SelectItem>
+                          <SelectItem value="Littering">Littering</SelectItem>
+                          <SelectItem value="Recycling Issue">Recycling Issue</SelectItem>
+                          <SelectItem value="Other">Other</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="severity" className={theme.textPrimary}>
+                        Severity Level
+                      </Label>
+                      <Select
+                        value={formData.severity}
+                        onValueChange={(value) => setFormData({ ...formData, severity: value })}
+                      >
+                        <SelectTrigger className={`${theme.inputBg} ${theme.inputFocus}`}>
+                          <SelectValue placeholder="Select severity" />
+                        </SelectTrigger>
+                        <SelectContent className={theme.dialogBg}>
+                          <SelectItem value="low">Low - Minor issue</SelectItem>
+                          <SelectItem value="medium">Medium - Moderate concern</SelectItem>
+                          <SelectItem value="high">High - Urgent attention needed</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="location" className={theme.textPrimary}>
+                      Location
+                    </Label>
+                    <Input
+                      id="location"
+                      placeholder="Enter the location of the issue"
+                      value={formData.location}
+                      onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                      className={`${theme.inputBg} ${theme.inputFocus}`}
+                      required
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label className={theme.textPrimary}>Waste Types (Select all that apply)</Label>
+                    <div
+                      className={`grid gap-3 p-4 border rounded-md ${themeMode === "dark" ? "border-green-600 bg-green-800/30" : "border-green-200 bg-green-50/30"} ${effectiveLayout === "mobile" ? "grid-cols-2" : "grid-cols-2 md:grid-cols-3"}`}
+                    >
+                      {[
+                        "Metallic",
+                        "Plastic",
+                        "Biodegradable",
+                        "Glass",
+                        "Paper/Cardboard",
+                        "Electronic",
+                        "Textile",
+                        "Chemical/Hazardous",
+                        "Construction Debris",
+                        "Food Waste",
+                        "Medical Waste",
+                        "Other",
+                      ].map((wasteType) => (
+                        <label key={wasteType} className="flex items-center space-x-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={formData.description.includes(wasteType)}
+                            onChange={(e) => {
+                              const types = formData.description.split(", ").filter(Boolean)
+                              if (e.target.checked) {
+                                setFormData({ ...formData, description: [...types, wasteType].join(", ") })
+                              } else {
+                                setFormData({
+                                  ...formData,
+                                  description: types.filter((t) => t !== wasteType).join(", "),
+                                })
+                              }
+                            }}
+                            className="rounded border-green-300 text-green-600 focus:ring-green-500"
+                          />
+                          <span
+                            className={`${theme.textPrimary} ${effectiveLayout === "mobile" ? "text-xs" : "text-sm"}`}
+                          >
+                            {wasteType}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                    {formData.description && (
+                      <p className="text-sm text-green-600 mt-2">Selected: {formData.description}</p>
+                    )}
+                  </div>
+
+                  <div
+                    className={`grid gap-4 ${effectiveLayout === "mobile" ? "grid-cols-1" : "grid-cols-1 md:grid-cols-2"}`}
+                  >
+                    <div className="space-y-2">
+                      <Label htmlFor="reporterName" className={theme.textPrimary}>
+                        Your Name
+                      </Label>
+                      <Input
+                        id="reporterName"
+                        placeholder="Enter your name"
+                        value={formData.reporterName}
+                        onChange={(e) => setFormData({ ...formData, reporterName: e.target.value })}
+                        className={`${theme.inputBg} ${theme.inputFocus}`}
+                        required
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="reporterEmail" className={theme.textPrimary}>
+                        Email Address
+                      </Label>
+                      <Input
+                        id="reporterEmail"
+                        type="email"
+                        placeholder="Enter your email"
+                        value={formData.reporterEmail}
+                        onChange={(e) => setFormData({ ...formData, reporterEmail: e.target.value })}
+                        className={`${theme.inputBg} ${theme.inputFocus}`}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <Button
+                    type="submit"
+                    className={`w-full bg-green-600 hover:bg-green-700 text-white font-semibold ${effectiveLayout === "mobile" ? "py-4 text-base" : "py-3 text-lg"}`}
+                  >
+                    Submit Report
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="dashboard" className="space-y-6">
+            <div
+              className={`flex justify-between items-center ${effectiveLayout === "mobile" ? "flex-col space-y-4" : ""}`}
+            >
+              <div>
+                <h2
+                  className={`font-bold ${theme.textPrimary} ${effectiveLayout === "mobile" ? "text-2xl" : "text-3xl"}`}
+                >
+                  Developer Panel
+                </h2>
+                <p className={theme.textSecondary}>Manage and track waste reports</p>
+              </div>
+              <div className="flex items-center space-x-4">
+                <Badge variant="outline" className="border-green-200 text-green-700">
+                  {reports.length} Total Reports
+                </Badge>
+                <Badge variant="outline" className="border-orange-200 text-orange-700">
+                  {reports.filter((r) => r.status === "pending").length} Pending
+                </Badge>
+              </div>
+            </div>
+
+            <div className="grid gap-6">
+              {reports.map((report) => (
+                <Card key={report.id} className={`${theme.cardBg} shadow-md`}>
+                  <CardHeader className="pb-3">
+                    <div
+                      className={`flex justify-between items-start ${effectiveLayout === "mobile" ? "flex-col space-y-2" : ""}`}
+                    >
+                      <div className="space-y-1">
+                        <CardTitle
+                          className={`${theme.textPrimary} ${effectiveLayout === "mobile" ? "text-base" : "text-lg"}`}
+                        >
+                          {report.type}
+                        </CardTitle>
+                        <div className={`flex items-center space-x-2 text-sm ${theme.textSecondary}`}>
+                          <MapPin className="h-4 w-4" />
+                          <span>{report.location}</span>
+                        </div>
+                      </div>
+                      <div className="flex space-x-2">
+                        <Badge className={getSeverityColor(report.severity)}>{report.severity}</Badge>
+                        <Badge className={getStatusColor(report.status)}>{report.status}</Badge>
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <p className={theme.textPrimary}>{report.description}</p>
+
+                    <div
+                      className={`grid gap-4 text-sm ${effectiveLayout === "mobile" ? "grid-cols-1" : "grid-cols-1 md:grid-cols-4"}`}
+                    >
+                      <div className="flex items-center space-x-2">
+                        <User className={`h-4 w-4 ${theme.textMuted}`} />
+                        <span className={theme.textSecondary}>{report.reporterName}</span>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <Calendar className={`h-4 w-4 ${theme.textMuted}`} />
+                        <span className={theme.textSecondary}>{new Date(report.timestamp).toLocaleDateString()}</span>
+                      </div>
+                      <div
+                        className={`flex space-x-2 ${effectiveLayout === "mobile" ? "flex-col space-y-2 space-x-0" : ""}`}
+                      >
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => updateReportStatus(report.id, "in-progress")}
+                          className="border-blue-200 text-blue-700 hover:bg-blue-50"
+                        >
+                          In Progress
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => updateReportStatus(report.id, "resolved")}
+                          className="border-green-200 text-green-700 hover:bg-green-50"
+                        >
+                          Resolve
+                        </Button>
+                      </div>
+                      <div>
+                        <Dialog>
+                          <DialogTrigger asChild>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setSelectedReport(report)}
+                              className="border-purple-200 text-purple-700 hover:bg-purple-50 w-full"
+                            >
+                              <Building2 className="h-4 w-4 mr-1" />
+                              {effectiveLayout === "mobile" ? "Contact" : "Contact Facilities"}
+                            </Button>
+                          </DialogTrigger>
+                          <DialogContent
+                            className={`max-h-[80vh] overflow-y-auto ${theme.dialogBg} ${effectiveLayout === "mobile" ? "max-w-[95vw] w-full" : "max-w-4xl"}`}
+                          >
+                            <DialogHeader>
+                              <DialogTitle className={theme.textPrimary}>
+                                Contact Waste Management Facilities
+                              </DialogTitle>
+                              <DialogDescription className={theme.textSecondary}>
+                                Report: {report.type} at {report.location}
+                              </DialogDescription>
+                            </DialogHeader>
+
+                            <div
+                              className={`grid gap-6 ${effectiveLayout === "mobile" ? "grid-cols-1" : "grid-cols-1 lg:grid-cols-2"}`}
+                            >
+                              <div className="space-y-4">
+                                <h3 className={`text-lg font-semibold ${theme.textPrimary}`}>Recommended Facilities</h3>
+                                {getRecommendedFacilities(report).map((facility) => (
+                                  <Card key={facility.id} className={theme.cardBg}>
+                                    <CardHeader className="pb-2">
+                                      <div className="flex justify-between items-start">
+                                        <CardTitle className={`text-base ${theme.textPrimary}`}>
+                                          {facility.name}
+                                        </CardTitle>
+                                        <Badge
+                                          variant="outline"
+                                          className={
+                                            facility.type === "Private"
+                                              ? "border-blue-200 text-blue-700"
+                                              : "border-green-200 text-green-700"
+                                          }
+                                        >
+                                          {facility.type}
+                                        </Badge>
+                                      </div>
+                                    </CardHeader>
+                                    <CardContent className="space-y-2">
+                                      <div className="flex items-center space-x-2 text-sm">
+                                        <Phone className={`h-4 w-4 ${theme.textMuted}`} />
+                                        <span className={theme.textSecondary}>{facility.phone}</span>
+                                      </div>
+                                      <div className="flex items-center space-x-2 text-sm">
+                                        <Mail className={`h-4 w-4 ${theme.textMuted}`} />
+                                        <span className={theme.textSecondary}>{facility.email}</span>
+                                      </div>
+                                      <div className="flex items-center space-x-2 text-sm">
+                                        <MapPin className={`h-4 w-4 ${theme.textMuted}`} />
+                                        <span className={theme.textSecondary}>{facility.address}</span>
+                                      </div>
+                                      <div className="text-sm">
+                                        <span className={`font-medium ${theme.textPrimary}`}>Services:</span>{" "}
+                                        <span className={theme.textSecondary}>{facility.services.join(", ")}</span>
+                                      </div>
+                                      <div className="text-sm">
+                                        <span className={`font-medium ${theme.textPrimary}`}>Response Time:</span>{" "}
+                                        <span className={theme.textSecondary}>{facility.responseTime}</span>
+                                      </div>
+                                      <Button
+                                        size="sm"
+                                        onClick={() => setContactForm({ ...contactForm, facilityId: facility.id })}
+                                        className="w-full mt-2 bg-green-600 hover:bg-green-700"
+                                      >
+                                        Select for Contact
+                                      </Button>
+                                    </CardContent>
+                                  </Card>
+                                ))}
+                              </div>
+
+                              <div className="space-y-4">
+                                <h3 className={`text-lg font-semibold ${theme.textPrimary}`}>Send Message</h3>
+                                <form onSubmit={handleContactFacility} className="space-y-4">
+                                  <div className="space-y-2">
+                                    <Label className={theme.textPrimary}>Selected Facility</Label>
+                                    <Select
+                                      value={contactForm.facilityId}
+                                      onValueChange={(value) => setContactForm({ ...contactForm, facilityId: value })}
+                                    >
+                                      <SelectTrigger className={`${theme.inputBg} ${theme.inputFocus}`}>
+                                        <SelectValue placeholder="Select a facility" />
+                                      </SelectTrigger>
+                                      <SelectContent className={theme.dialogBg}>
+                                        {getRecommendedFacilities(report).map((facility) => (
+                                          <SelectItem key={facility.id} value={facility.id}>
+                                            {facility.name}
+                                          </SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
+                                  </div>
+
+                                  <div className="space-y-2">
+                                    <Label className={theme.textPrimary}>Contact Method</Label>
+                                    <Select
+                                      value={contactForm.contactMethod}
+                                      onValueChange={(value) =>
+                                        setContactForm({ ...contactForm, contactMethod: value })
+                                      }
+                                    >
+                                      <SelectTrigger className={`${theme.inputBg} ${theme.inputFocus}`}>
+                                        <SelectValue placeholder="Select contact method" />
+                                      </SelectTrigger>
+                                      <SelectContent className={theme.dialogBg}>
+                                        <SelectItem value="email">Email</SelectItem>
+                                        <SelectItem value="phone">Phone</SelectItem>
+                                        <SelectItem value="urgent">Urgent Dispatch</SelectItem>
+                                      </SelectContent>
+                                    </Select>
+                                  </div>
+
+                                  <div className="space-y-2">
+                                    <Label className={theme.textPrimary}>Message</Label>
+                                    <Textarea
+                                      placeholder={`Report Details:\nType: ${report.type}\nLocation: ${report.location}\nWaste Types: ${report.description}\nSeverity: ${report.severity}\n\nAdditional Information:`}
+                                      value={contactForm.message}
+                                      onChange={(e) => setContactForm({ ...contactForm, message: e.target.value })}
+                                      className={`min-h-[120px] ${theme.inputBg} ${theme.inputFocus}`}
+                                    />
+                                  </div>
+
+                                  <Button type="submit" className="w-full bg-green-600 hover:bg-green-700">
+                                    <Send className="h-4 w-4 mr-2" />
+                                    Send Message
+                                  </Button>
+                                </form>
+
+                                <div className="space-y-2">
+                                  <h4 className={`font-medium ${theme.textPrimary}`}>Contact History</h4>
+                                  {contactLogs
+                                    .filter((log) => log.reportId === report.id)
+                                    .map((log) => {
+                                      const facility = facilities.find((f) => f.id === log.facilityId)
+                                      return (
+                                        <div
+                                          key={log.id}
+                                          className={`p-3 border rounded-md ${themeMode === "dark" ? "border-green-700" : "border-gray-200"}`}
+                                        >
+                                          <div className="flex justify-between items-start mb-2">
+                                            <span className={`font-medium text-sm ${theme.textPrimary}`}>
+                                              {facility?.name}
+                                            </span>
+                                            <Badge className={getContactStatusColor(log.status)}>{log.status}</Badge>
+                                          </div>
+                                          <p className={`text-sm ${theme.textSecondary} mb-1`}>
+                                            {log.message.substring(0, 100)}...
+                                          </p>
+                                          <div className={`flex items-center space-x-2 text-xs ${theme.textMuted}`}>
+                                            <span>{log.contactMethod}</span>
+                                            <span>•</span>
+                                            <span>{new Date(log.timestamp).toLocaleString()}</span>
+                                          </div>
+                                        </div>
+                                      )
+                                    })}
+                                </div>
+                              </div>
+                            </div>
+                          </DialogContent>
+                        </Dialog>
+                      </div>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+
+            {reports.length === 0 && (
+              <Card className={`${theme.cardBg} text-center py-12`}>
+                <CardContent>
+                  <Recycle className="h-12 w-12 text-green-400 mx-auto mb-4" />
+                  <h3 className={`text-lg font-semibold ${theme.textPrimary} mb-2`}>No Reports Yet</h3>
+                  <p className={theme.textSecondary}>Reports will appear here once submitted</p>
+                </CardContent>
+              </Card>
+            )}
+          </TabsContent>
+
+          <TabsContent value="facilities" className="space-y-6">
+            <div className="text-center space-y-4">
+              <h2
+                className={`font-bold ${theme.textPrimary} ${effectiveLayout === "mobile" ? "text-2xl" : "text-3xl"}`}
+              >
+                Waste Management Facilities
+              </h2>
+              <p
+                className={`${theme.textSecondary} mx-auto ${effectiveLayout === "mobile" ? "text-base max-w-full" : "text-lg max-w-2xl"}`}
+              >
+                Directory of local waste management facilities and their contact information
+              </p>
+            </div>
+
+            <div
+              className={`grid gap-6 ${effectiveLayout === "mobile" ? "grid-cols-1" : "grid-cols-1 md:grid-cols-2"}`}
+            >
+              {facilities.map((facility) => (
+                <Card key={facility.id} className={`${theme.cardBg} shadow-md`}>
+                  <CardHeader>
+                    <div className="flex justify-between items-start">
+                      <CardTitle
+                        className={`${theme.textPrimary} ${effectiveLayout === "mobile" ? "text-lg" : "text-xl"}`}
+                      >
+                        {facility.name}
+                      </CardTitle>
+                      <Badge
+                        variant="outline"
+                        className={
+                          facility.type === "Private"
+                            ? "border-blue-200 text-blue-700"
+                            : "border-green-200 text-green-700"
+                        }
+                      >
+                        {facility.type}
+                      </Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="space-y-3">
+                      <div className="flex items-center space-x-3">
+                        <Phone className="h-5 w-5 text-green-600" />
+                        <span className={theme.textPrimary}>{facility.phone}</span>
+                      </div>
+                      <div className="flex items-center space-x-3">
+                        <Mail className="h-5 w-5 text-green-600" />
+                        <span className={theme.textPrimary}>{facility.email}</span>
+                      </div>
+                      <div className="flex items-start space-x-3">
+                        <MapPin className="h-5 w-5 text-green-600 mt-0.5" />
+                        <span className={theme.textPrimary}>{facility.address}</span>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <h4 className={`font-medium ${theme.textPrimary}`}>Services Offered:</h4>
+                      <div className="flex flex-wrap gap-2">
+                        {facility.services.map((service) => (
+                          <Badge key={service} variant="outline" className="border-green-200 text-green-700">
+                            {service}
+                          </Badge>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center space-x-2">
+                      <CheckCircle className="h-4 w-4 text-green-600" />
+                      <span className={`text-sm ${theme.textSecondary}`}>
+                        <span className={`font-medium ${theme.textPrimary}`}>Response Time:</span>{" "}
+                        {facility.responseTime}
+                      </span>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </TabsContent>
+        </Tabs>
+      </main>
+
+      {/* Interesting Facts Panel */}
+      <div className={`fixed z-50 ${effectiveLayout === "mobile" ? "bottom-2 left-2" : "bottom-4 left-4"}`}>
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button
+              size={effectiveLayout === "mobile" ? "default" : "lg"}
+              className={`bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white shadow-lg rounded-full ${effectiveLayout === "mobile" ? "px-4 py-2" : "px-6 py-3"}`}
+            >
+              <Lightbulb className={`mr-2 ${effectiveLayout === "mobile" ? "h-4 w-4" : "h-5 w-5"}`} />
+              {effectiveLayout === "mobile" ? "Facts" : "Interesting Facts"}
+            </Button>
+          </SheetTrigger>
+          <SheetContent
+            side="left"
+            className={`overflow-y-auto ${theme.sheetBg} ${effectiveLayout === "mobile" ? "w-[95vw]" : "w-[400px] sm:w-[540px]"}`}
+          >
+            <SheetHeader>
+              <SheetTitle className={`flex items-center space-x-2 ${theme.textPrimary}`}>
+                <Lightbulb className="h-6 w-6 text-green-600" />
+                <span>Environmental Facts & Stats</span>
+              </SheetTitle>
+              <SheetDescription className={theme.textSecondary}>
+                Real-time environmental data and community-contributed facts
+              </SheetDescription>
+            </SheetHeader>
+
+            <div className="mt-6 space-y-6">
+              {/* Global Stats */}
+              <Card className={`${themeMode === "dark" ? "border-red-700 bg-red-900/50" : "border-red-200 bg-red-50"}`}>
+                <CardHeader className="pb-3">
+                  <CardTitle
+                    className={`text-lg flex items-center space-x-2 ${themeMode === "dark" ? "text-red-200" : "text-red-800"}`}
+                  >
+                    <Cloud className="h-5 w-5" />
+                    <span>Global Impact (Live)</span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 gap-4">
+                    <div
+                      className={`text-center p-4 rounded-lg border ${themeMode === "dark" ? "bg-green-900 border-red-700" : "bg-white border-red-200"}`}
+                    >
+                      <div
+                        className={`font-bold ${themeMode === "dark" ? "text-red-300" : "text-red-600"} ${effectiveLayout === "mobile" ? "text-xl" : "text-2xl"}`}
+                      >
+                        {formatNumber(globalStats.co2EmittedLbs)}
+                      </div>
+                      <div className={`text-sm ${theme.textSecondary}`}>lbs of CO₂ emitted globally today</div>
+                    </div>
+                    <div
+                      className={`text-center p-4 rounded-lg border ${themeMode === "dark" ? "bg-green-900 border-red-700" : "bg-white border-red-200"}`}
+                    >
+                      <div
+                        className={`font-bold flex items-center justify-center space-x-2 ${themeMode === "dark" ? "text-red-300" : "text-red-600"} ${effectiveLayout === "mobile" ? "text-xl" : "text-2xl"}`}
+                      >
+                        <TreePine className="h-6 w-6" />
+                        <span>{globalStats.treesCutPerMinute}</span>
+                      </div>
+                      <div className={`text-sm ${theme.textSecondary}`}>trees cut per minute</div>
+                    </div>
+                  </div>
+                  <div className={`text-xs ${theme.textMuted} text-center`}>
+                    Last updated: {new Date(globalStats.lastUpdated).toLocaleTimeString()}
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Current Fact */}
+              <Card
+                className={`${themeMode === "dark" ? "border-green-700 bg-green-900/50" : "border-green-200 bg-green-50"}`}
+              >
+                <CardHeader className="pb-3">
+                  <div
+                    className={`flex justify-between items-center ${effectiveLayout === "mobile" ? "flex-col space-y-2" : ""}`}
+                  >
+                    <CardTitle className={`text-lg ${themeMode === "dark" ? "text-green-200" : "text-green-800"}`}>
+                      Did You Know?
+                    </CardTitle>
+                    <div className={`flex items-center space-x-2 text-sm ${theme.textSecondary}`}>
+                      <Clock className="h-4 w-4" />
+                      <span>Resets in {getTimeUntilReset()}</span>
+                    </div>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  {environmentalFacts.length > 0 && (
+                    <div className="space-y-3">
+                      <p className={theme.textPrimary}>{environmentalFacts[currentFactIndex]?.fact}</p>
+                      <div className="flex justify-between items-center">
+                        <Badge className={getCategoryColor(environmentalFacts[currentFactIndex]?.category)}>
+                          {environmentalFacts[currentFactIndex]?.category}
+                        </Badge>
+                        <span className={`text-sm ${theme.textMuted}`}>
+                          by {environmentalFacts[currentFactIndex]?.contributor}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Add New Fact */}
+              <Card
+                className={`${themeMode === "dark" ? "border-blue-700 bg-blue-900/50" : "border-blue-200 bg-blue-50"}`}
+              >
+                <CardHeader className="pb-3">
+                  <CardTitle
+                    className={`text-lg flex items-center space-x-2 ${themeMode === "dark" ? "text-blue-200" : "text-blue-800"}`}
+                  >
+                    <Plus className="h-5 w-5" />
+                    <span>Contribute a Fact</span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={handleFactSubmit} className="space-y-4">
+                    <div className="space-y-2">
+                      <Label className={theme.textPrimary}>Contribution Type</Label>
+                      <div
+                        className={`flex space-x-4 ${effectiveLayout === "mobile" ? "flex-col space-y-2 space-x-0" : ""}`}
+                      >
+                        <label className="flex items-center space-x-2">
+                          <input
+                            type="radio"
+                            checked={!newFactForm.isFromKnownSource}
+                            onChange={() => setNewFactForm({ ...newFactForm, isFromKnownSource: false })}
+                            className="text-blue-600"
+                          />
+                          <span className="text-sm">Personal Knowledge</span>
+                        </label>
+                        <label className="flex items-center space-x-2">
+                          <input
+                            type="radio"
+                            checked={newFactForm.isFromKnownSource}
+                            onChange={() => setNewFactForm({ ...newFactForm, isFromKnownSource: true })}
+                            className="text-blue-600"
+                          />
+                          <span className="text-sm">From Known Source</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label className={theme.textPrimary}>
+                        {newFactForm.isFromKnownSource ? "Organization/Source Name" : "Your Name"}
+                      </Label>
+                      <Input
+                        placeholder={newFactForm.isFromKnownSource ? "e.g., NASA, EPA, WWF" : "Enter your name"}
+                        value={newFactForm.contributor}
+                        onChange={(e) => setNewFactForm({ ...newFactForm, contributor: e.target.value })}
+                        className={`${theme.inputBg} ${theme.inputFocus}`}
+                        required
+                      />
+                    </div>
+
+                    {newFactForm.isFromKnownSource && (
+                      <div className="space-y-2">
+                        <Label className={theme.textPrimary}>Source Details (Optional)</Label>
+                        <Input
+                          placeholder="e.g., NASA Climate Change Report 2024"
+                          value={newFactForm.source}
+                          onChange={(e) => setNewFactForm({ ...newFactForm, source: e.target.value })}
+                          className={`${theme.inputBg} ${theme.inputFocus}`}
+                        />
+                      </div>
+                    )}
+
+                    <div className="space-y-2">
+                      <Label className={theme.textPrimary}>Category</Label>
+                      <Select
+                        value={newFactForm.category}
+                        onValueChange={(value: "climate" | "environment" | "waste" | "energy") =>
+                          setNewFactForm({ ...newFactForm, category: value })
+                        }
+                      >
+                        <SelectTrigger className={`${theme.inputBg} ${theme.inputFocus}`}>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent className={theme.dialogBg}>
+                          <SelectItem value="environment">Environment</SelectItem>
+                          <SelectItem value="climate">Climate</SelectItem>
+                          <SelectItem value="waste">Waste</SelectItem>
+                          <SelectItem value="energy">Energy</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label className={theme.textPrimary}>Environmental Fact</Label>
+                      <Textarea
+                        placeholder="Share an interesting environmental fact..."
+                        value={newFactForm.fact}
+                        onChange={(e) => setNewFactForm({ ...newFactForm, fact: e.target.value })}
+                        className={`${theme.inputBg} ${theme.inputFocus} min-h-[80px]`}
+                        required
+                      />
+                    </div>
+                    <Button type="submit" className="w-full bg-blue-600 hover:bg-blue-700">
+                      <Plus className="h-4 w-4 mr-2" />
+                      Submit Fact
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+
+              {/* Filtered Facts */}
+              <Card className={theme.cardBg}>
+                <CardHeader className="pb-3">
+                  <div
+                    className={`flex justify-between items-center ${effectiveLayout === "mobile" ? "flex-col space-y-2" : ""}`}
+                  >
+                    <CardTitle className={`text-lg ${theme.textPrimary}`}>
+                      Environmental Facts ({getFilteredFacts().length})
+                    </CardTitle>
+                    <Select
+                      value={factFilter}
+                      onValueChange={(value: "all" | "known" | "community") => setFactFilter(value)}
+                    >
+                      <SelectTrigger
+                        className={`${theme.inputBg} ${theme.inputFocus} ${effectiveLayout === "mobile" ? "w-full" : "w-40"}`}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className={theme.dialogBg}>
+                        <SelectItem value="all">All Facts</SelectItem>
+                        <SelectItem value="known">Known Sources</SelectItem>
+                        <SelectItem value="community">Community</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-3 max-h-60 overflow-y-auto">
+                    {getFilteredFacts()
+                      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+                      .map((fact) => (
+                        <div
+                          key={fact.id}
+                          className={`p-3 border rounded-lg ${themeMode === "dark" ? "border-green-700 bg-green-900/30" : "border-gray-200 bg-white"}`}
+                        >
+                          <p className={`text-sm ${theme.textPrimary} mb-2`}>{fact.fact}</p>
+                          <div className="space-y-2">
+                            <div className="flex justify-between items-center">
+                              <Badge className={getCategoryColor(fact.category)}>{fact.category}</Badge>
+                              <div className="flex items-center space-x-2">
+                                {fact.verified && <CheckCircle className="h-4 w-4 text-green-600" />}
+                                {fact.isFromKnownSource && (
+                                  <Badge variant="outline" className="border-purple-200 text-purple-700 text-xs">
+                                    Known Source
+                                  </Badge>
+                                )}
+                              </div>
+                            </div>
+                            <div className={`text-xs ${theme.textMuted}`}>
+                              <div
+                                className={`flex justify-between items-center ${effectiveLayout === "mobile" ? "flex-col items-start space-y-1" : ""}`}
+                              >
+                                <span>by {fact.contributor}</span>
+                                <span>{new Date(fact.timestamp).toLocaleDateString()}</span>
+                              </div>
+                              {fact.source && <div className="mt-1 text-xs text-blue-600">Source: {fact.source}</div>}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    {getFilteredFacts().length === 0 && (
+                      <div className={`text-center py-8 ${theme.textMuted}`}>
+                        <p>No facts found for the selected filter.</p>
+                      </div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+          </SheetContent>
+        </Sheet>
+      </div>
+    </div>
+  )
+}
+
+#
+# 2. Ensure that your repository contains the necessary configuration for your
+#    Google Kubernetes Engine cluster, including deployment.yml,
+#    kustomization.yml, service.yml, etc.
+#
+# 3. Create and configure a Workload Identity Provider for GitHub:
+#    https://github.com/google-github-actions/auth#preferred-direct-workload-identity-federation.
+#
+#    Depending on how you authenticate, you will need to grant an IAM principal
+#    permissions on Google Cloud:
+#
+#    - Artifact Registry Administrator (roles/artifactregistry.admin)
+#    - Kubernetes Engine Developer (roles/container.developer)
+#
+#    You can learn more about setting IAM permissions at
+#    https://cloud.google.com/iam/docs/manage-access-other-resources
+#
+# 5. Change the values in the "env" block to match your values.
+
+name: 'Build and Deploy to GKE'
+
+on:
+  push:
+    branches:
+      - '"main"'
+
+env:
+  PROJECT_ID: 'my-project' # TODO: update to your Google Cloud project ID
+  GAR_LOCATION: 'us-central1' # TODO: update to your region
+  GKE_CLUSTER: 'cluster-1' # TODO: update to your cluster name
+  GKE_ZONE: 'us-central1-c' # TODO: update to your cluster zone
+  DEPLOYMENT_NAME: 'gke-test' # TODO: update to your deployment name
+  REPOSITORY: 'samples' # TODO: update to your Artifact Registry docker repository name
+  IMAGE: 'static-site'
+  WORKLOAD_IDENTITY_PROVIDER: 'projects/123456789/locations/global/workloadIdentityPools/my-pool/providers/my-provider' # TODO: update to your workload identity provider
+
+jobs:
+  setup-build-publish-deploy:
+    name: 'Setup, Build, Publish, and Deploy'
+    runs-on: 'ubuntu-latest'
+    environment: 'production'
+
+    permissions:
+      contents: 'read'
+      id-token: 'write'
+
+    steps:
+      - name: 'Checkout'
+        uses: 'actions/checkout@692973e3d937129bcbf40652eb9f2f61becf3332' # actions/checkout@v4
